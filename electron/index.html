@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据库安全测试工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #eee;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            height: 100vh;
+        }
+
+        .sidebar {
+            background: rgba(255, 255, 255, 0.05);
+            border-right: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 25px;
+            color: #00d4ff;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+        }
+
+        h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #00d4ff;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #00d4ff;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.2);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 25px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+            color: #000;
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 212, 255, 0.4);
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #ff6b6b 0%, #cc5555 100%);
+            color: #fff;
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255, 107, 107, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .status-bar {
+            padding: 15px 25px;
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #666;
+            animation: none;
+        }
+
+        .status-dot.active {
+            background: #00ff88;
+            animation: pulse 1.5s infinite;
+        }
+
+        .status-dot.error {
+            background: #ff6b6b;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #888;
+        }
+
+        .log-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .log-entry {
+            padding: 10px 15px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .log-INFO {
+            background: rgba(0, 212, 255, 0.1);
+            border-left: 3px solid #00d4ff;
+        }
+
+        .log-ERROR {
+            background: rgba(255, 107, 107, 0.1);
+            border-left: 3px solid #ff6b6b;
+        }
+
+        .log-CRITICAL {
+            background: rgba(255, 0, 0, 0.2);
+            border-left: 3px solid #ff0000;
+            animation: criticalFlash 0.5s;
+        }
+
+        @keyframes criticalFlash {
+            0%, 100% { background: rgba(255, 0, 0, 0.2); }
+            50% { background: rgba(255, 0, 0, 0.4); }
+        }
+
+        .log-timestamp {
+            color: #888;
+            font-size: 11px;
+            margin-bottom: 4px;
+        }
+
+        .log-message {
+            color: #fff;
+            word-break: break-all;
+        }
+
+        .log-payload {
+            margin-top: 8px;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+            font-size: 11px;
+            color: #aaa;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+
+        .log-stack {
+            margin-top: 8px;
+            padding: 10px;
+            background: rgba(255, 0, 0, 0.1);
+            border-radius: 4px;
+            font-size: 12px;
+            color: #ff9999;
+            white-space: pre-wrap;
+            border: 1px solid rgba(255, 0, 0, 0.3);
+        }
+
+        .connection-status {
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        .connection-status.connected {
+            background: rgba(0, 255, 136, 0.1);
+            color: #00ff88;
+        }
+
+        .connection-status.disconnected {
+            background: rgba(255, 107, 107, 0.1);
+            color: #ff6b6b;
+        }
+
+        .btn-test {
+            width: 100%;
+            margin-top: 10px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-test:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .chart-container {
+            height: 200px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #coverageChart {
+            width: 100%;
+            height: 100%;
+        }
+
+        .stats-panel {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 6px;
+            padding: 10px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 13px;
+            color: #ccc;
+        }
+
+        .stat-row span:last-child {
+            color: #00d4ff;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+        <div class="container">
+            <div class="sidebar">
+                <h1>🔒 数据库安全测试工具</h1>
+                
+                <div class="form-group">
+                    <label for="dbType">数据库类型</label>
+                    <select id="dbType">
+                        <option value="mysql">MySQL</option>
+                        <option value="postgres">PostgreSQL</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="targetIp">目标 IP 地址</label>
+                    <input type="text" id="targetIp" value="127.0.0.1" placeholder="192.168.1.100">
+                </div>
+
+                <div class="form-group">
+                    <label for="targetPort">目标端口</label>
+                    <input type="number" id="targetPort" value="3306" placeholder="3306">
+                </div>
+
+                <div class="form-group">
+                    <label for="duration">测试时长 (秒)</label>
+                    <input type="number" id="duration" value="60" min="1" placeholder="60">
+                </div>
+
+                <button class="btn-test" id="testConnectionBtn">测试连接</button>
+                <div id="connectionStatus" class="connection-status" style="display: none;"></div>
+
+                <div class="button-group">
+                    <button class="btn-start" id="startBtn">开始测试</button>
+                    <button class="btn-stop" id="stopBtn" disabled>停止</button>
+                </div>
+
+                <div class="form-group" style="margin-top: 20px;">
+                    <label>智能变异统计</label>
+                    <div class="stats-panel">
+                        <div class="stat-row">
+                            <span>语料库大小:</span>
+                            <span id="corpusSize">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span>覆盖点数:</span>
+                            <span id="coveragePoints">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span>策略调整:</span>
+                            <span id="adaptationCount">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top: 20px;">
+                    <label>Crash 导出</label>
+                    <button class="btn-test" id="exportCrashBtn" disabled>导出最小 Crash 数据包</button>
+                    <div id="crashInfo" style="margin-top: 10px; font-size: 12px; color: #888;"></div>
+                </div>
+            </div>
+
+            <div class="main-content">
+                <div class="status-bar">
+                    <div class="status-indicator">
+                        <div class="status-dot" id="statusDot"></div>
+                        <span id="statusText">就绪</span>
+                    </div>
+                    <div class="stats">
+                        <div class="stat-item">
+                            <span class="stat-value" id="packetCount">0</span>
+                            <span class="stat-label">发送数据包</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-value" id="errorCount">0</span>
+                            <span class="stat-label">异常数</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-value" id="criticalCount">0</span>
+                            <span class="stat-label">严重崩溃</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="coverageChart"></canvas>
+                </div>
+
+                <div class="log-container" id="logContainer">
+                </div>
+            </div>
+        </div>
+
+        <script src="renderer.js"></script>
+    </body>
+</html>
